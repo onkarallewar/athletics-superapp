@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from datetime import datetime
+import copy
 
 app = FastAPI(title="Collegiate Athletics Super App MVP")
 
@@ -13,9 +14,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# --- 1. IN-MEMORY MVP DATABASE ---
+# --- 1. INITIAL BASELINE DATA (Used for Clean Resets) ---
 
-athletes = [
+INITIAL_ATHLETES = [
     {
         "id": "ath-1",
         "name": "Marcus Vance",
@@ -48,14 +49,14 @@ athletes = [
     },
 ]
 
-schedule = [
+INITIAL_SCHEDULE = [
     {"id": "sch-1", "time": "06:30 AM", "title": "Strength & Conditioning", "location": "Varsity Weight Room", "type": "Training"},
     {"id": "sch-2", "time": "10:00 AM", "title": "Sports Analytics 201 (Protected Class)", "location": "Academic Hall B", "type": "Academic"},
     {"id": "sch-3", "time": "03:30 PM", "title": "Team Film Review & Court Practice", "location": "Main Arena", "type": "Practice"},
     {"id": "sch-4", "time": "06:00 PM", "title": "Charter Flight Check-in (Away Game)", "location": "Team Lounge", "type": "Travel"},
 ]
 
-games = [
+INITIAL_GAMES = [
     {
         "id": "game-1",
         "matchup": "State Wildcats vs. Rival Tigers",
@@ -84,6 +85,10 @@ games = [
     },
 ]
 
+# In-memory working database
+athletes = copy.deepcopy(INITIAL_ATHLETES)
+schedule = copy.deepcopy(INITIAL_SCHEDULE)
+games = copy.deepcopy(INITIAL_GAMES)
 agent_logs = [
     {
         "time": datetime.now().strftime("%H:%M:%S"),
@@ -113,7 +118,9 @@ class HitlDecision(BaseModel):
 def health_check():
     return {"status": "online", "app": "Collegiate Athletics Super App MVP"}
 
+# Support both /api/dashboard and /dashboard
 @app.get("/api/dashboard")
+@app.get("/dashboard")
 def get_dashboard():
     return {
         "athletes": athletes,
@@ -122,8 +129,35 @@ def get_dashboard():
         "agent_logs": agent_logs[:10],
     }
 
+# 1-CLICK RESET DEMO HANDLER (Resolves the 404 error)
+@app.post("/api/reset")
+@app.post("/reset")
+def reset_demo():
+    global athletes, schedule, games, agent_logs
+    athletes = copy.deepcopy(INITIAL_ATHLETES)
+    schedule = copy.deepcopy(INITIAL_SCHEDULE)
+    games = copy.deepcopy(INITIAL_GAMES)
+    agent_logs = [
+        {
+            "time": datetime.now().strftime("%H:%M:%S"),
+            "agent": "A10 SecOps Agent",
+            "action": "Demo state reset to clean baseline. MCP Bus synchronized.",
+        }
+    ]
+    return {
+        "status": "success",
+        "message": "Demo reset complete",
+        "data": {
+            "athletes": athletes,
+            "schedule": schedule,
+            "games": games,
+            "agent_logs": agent_logs,
+        }
+    }
+
 # AGENT A1: Compliance Sentinel (Sense -> Plan -> Act + HITL)
 @app.post("/api/athletes/{athlete_id}/log-hours")
+@app.post("/athletes/{athlete_id}/log-hours")
 def log_cara_hours(athlete_id: str, payload: HoursUpdate):
     athlete = next((a for a in athletes if a["id"] == athlete_id), None)
     if not athlete:
@@ -153,6 +187,7 @@ def log_cara_hours(athlete_id: str, payload: HoursUpdate):
 
 # HUMAN-IN-THE-LOOP (HITL) Approval Gate for Agent A1
 @app.post("/api/athletes/{athlete_id}/hitl")
+@app.post("/athletes/{athlete_id}/hitl")
 def resolve_hitl(athlete_id: str, payload: HitlDecision):
     athlete = next((a for a in athletes if a["id"] == athlete_id), None)
     if not athlete:
@@ -178,6 +213,7 @@ def resolve_hitl(athlete_id: str, payload: HitlDecision):
 
 # AGENT A7: Dynamic Yield Ticketing Agent
 @app.post("/api/games/{game_id}/reprice")
+@app.post("/games/{game_id}/reprice")
 def run_dynamic_pricing(game_id: str):
     game = next((g for g in games if g["id"] == game_id), None)
     if not game:
@@ -208,6 +244,7 @@ def run_dynamic_pricing(game_id: str):
 
 # Fan Ticket Booking
 @app.post("/api/games/{game_id}/book")
+@app.post("/games/{game_id}/book")
 def book_ticket(game_id: str):
     game = next((g for g in games if g["id"] == game_id), None)
     if not game:
